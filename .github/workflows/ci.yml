@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  repository-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify required project files
+        shell: bash
+        run: |
+          for file in README.md CHANGELOG.md ROADMAP.md AGENTS.md IMPLEMENTATION_STATUS.md; do
+            test -s "$file" || { printf 'Missing or empty: %s\n' "$file"; exit 1; }
+          done
+      - name: Check tracked files for whitespace errors
+        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
