@@ -47,6 +47,8 @@ jobs:
 
   container:
     runs-on: ubuntu-24.04
+    env:
+      MUSICANO_SETUP_KEY: musicano-ci-only-first-use
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,10 +66,11 @@ jobs:
           outputs: type=oci,dest=/tmp/musicano-image.tar
       - name: Smoke test the Compose service
         run: |
-          mkdir music
-          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a flac music/test.flac
-          docker compose up --build --wait
-          curl --fail http://localhost:4747/healthz
+          python3 scripts/compose-smoke.py prepare
+          docker compose up --build --wait --wait-timeout 90
+          python3 scripts/compose-smoke.py verify --state "$RUNNER_TEMP/musicano-smoke.json"
+          docker compose restart
+          python3 scripts/compose-smoke.py verify --state "$RUNNER_TEMP/musicano-smoke.json" --existing
       - name: Capture service logs
         if: failure()
         run: docker compose logs

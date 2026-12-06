@@ -8,7 +8,7 @@ Musicano's code is licensed under [AGPL-3.0-only](../LICENSE). Project reference
 | [Gonic](https://github.com/sentriz/gonic) (GPL-3.0) | Scanner organization and Subsonic interoperability. |
 | [Feishin](https://github.com/jeffvli/feishin) (GPL-3.0) | Practical browse, queue and playback patterns. |
 | [Mornye Desktop](https://github.com/mornyeapp/Mornye-Desktop) (MIT) | Artwork presentation and desktop playback layout. |
-| [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) | Automatic audio analysis and sonic playlists. |
+| [AudioMuse-AI](https://github.com/NeptuneHub/AudioMuse-AI) (AGPL-3.0) | Automatic audio analysis and sonic playlists. |
 | [Music Assistant](https://github.com/music-assistant/server) (Apache-2.0) | Modular capabilities and playback source resolution. |
 | [ListenBrainz Troi](https://github.com/metabrainz/troi-recommendation-playground) (GPL-2.0 in repository metadata) | Candidate generation and independent ranking signals. |
 | [OpenSubsonic](https://opensubsonic.net/) | Compatibility protocol and extension definitions. |

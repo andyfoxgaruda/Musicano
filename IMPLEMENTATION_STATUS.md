@@ -6,10 +6,10 @@ This feature branch contains a working local-library milestone. Evidence below d
 
 | # | Criterion | Status and evidence |
 | --- | --- | --- |
-| 1 | Start with Docker Compose | Compose configuration validated. Container startup and image build await a working Docker Linux engine or CI. |
+| 1 | Start with Docker Compose | Compose configuration validated. CI built Linux AMD64 and ARM64 images. The expanded Compose startup smoke test is pending. |
 | 2 | Mount an existing library | Configured roots and filesystem permissions tested with generated files. Container bind mount awaits Compose startup. |
 | 3 | Create the first administrator | Tested setup key, single first-use account, sign-in, rotation, revocation, and library permissions. |
-| 4 | Automatically scan and index | Scanner tested with synthetic audio. Startup, polling, and watcher hooks implemented. Long-running watcher behavior and large libraries remain unverified. |
+| 4 | Automatically scan and index | The Windows-hosted server indexed synthetic FLAC at startup. Polling and watcher hooks are implemented. Long-running watcher behavior and large libraries remain unverified. |
 | 5 | Analyze the library | Tested actual FFmpeg PCM decoding and reuse by audio identity. Uses local spectral and temporal descriptors. Pretrained model integration remains unimplemented. |
 | 6 | Install and open Windows or Android client | Source, runners and packaging workflows available. Local Flutter tests passed. Native builds, installation and device checks are pending. |
 | 7 | Connect over LAN | Client identity verification, local preference and failover tested against simulated endpoints. Physical-device LAN acceptance pending. |
@@ -30,12 +30,14 @@ This feature branch contains a working local-library milestone. Evidence below d
 | 22 | Browse or play supported online music | Metadata-only search and related-recording lookup are available. Android/Windows playback from subscription services remains unimplemented. |
 | 23 | Blend local and online recommendations | Unimplemented. Requires supported playable online sources, source selection and independent recording identity. |
 | 24 | Inspect the actual audio signal path | UI reports source attributes and decoder data. Physical output rate, end-to-end DSP, actual exclusive mode, DAC and gapless behavior require hardware validation. |
-| 25 | Restart without losing data | SQLite persists account, catalogue, analysis and user state. Snapshot creation and trash crash recovery are tested. Full Compose restart and restore acceptance remain pending. |
+| 25 | Restart without losing data | Native Windows process restart preserved server identity, session, track, favourite and original download. Snapshot creation and trash crash recovery are tested. Compose restart and snapshot restore acceptance remain pending. |
 
 ## Other scope gaps
 
-- **Library and media** — album-level trash, bulk rename and tag editing, a complete recording/edition/source data model, artwork cache, and Unicode-aware indexing at scale.
+- **Library and media** — album-level trash, bulk rename and tag editing, a complete recording/edition/source data model, persistent artwork caching, and Unicode-aware indexing at scale.
 - **Client** — additional polish and design validation, full metadata-editing UI, Android Auto, hardware switching and measured audio output, LAN discovery, and automatic live handoff after network changes.
 - **Discovery** — pretrained embeddings, collaborative ranking, explicit mood presets, longer sonic journeys and opt-in evaluations for larger libraries.
 - **Administration and sync** — configurable CORS, broader audit and device state coverage, library provisioning through Admin, fuller recommendation controls and the complete OpenAPI schema for larger discovery payloads.
 - **Distribution** — native Windows installer, APK, multi-architecture container and proxy acceptance depend on CI and device results. Signed release and native dependency redistribution review are pending.
+
+Track outstanding work in [GitHub Issues](https://github.com/andyfoxgaruda/Musicano/issues).
