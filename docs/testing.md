@@ -27,6 +27,8 @@ Run `docker compose config --quiet` and `docker compose up --build --wait` from 
 docker buildx build --platform linux/amd64,linux/arm64 --output type=oci,dest=musicano-image.tar .
 ```
 
+The CI Compose smoke test uses `scripts/compose-smoke.py` against a dedicated instance and temporary setup credentials. It generates a WAV fixture, verifies indexing and analysis, tests the byte ranges and full download, and checks that server identity and a favourite survive restart.
+
 ## Client
 
 Run from `client/`.
