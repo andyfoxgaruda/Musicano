@@ -383,6 +383,20 @@ func (a *App) artwork(w http.ResponseWriter, r *http.Request, user, id int64) {
 		jsonError(w, 404, "artwork not found")
 		return
 	}
+	if img := a.artworkCache.get(t.digest); img != nil {
+		sendArtwork(w, img)
+		return
+	}
+	select {
+	case a.artworkSlots <- struct{}{}:
+		defer func() { <-a.artworkSlots }()
+	case <-r.Context().Done():
+		return
+	}
+	if img := a.artworkCache.get(t.digest); img != nil {
+		sendArtwork(w, img)
+		return
+	}
 	file, err := a.openFile(t.LibraryID, t.Path)
 	if err != nil {
 		a.failure(w, err)
@@ -398,6 +412,11 @@ func (a *App) artwork(w http.ResponseWriter, r *http.Request, user, id int64) {
 		jsonError(w, 404, "could not extract embedded artwork")
 		return
 	}
+	a.artworkCache.put(t.digest, img)
+	sendArtwork(w, img)
+}
+
+func sendArtwork(w http.ResponseWriter, img []byte) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "private, max-age=600")
 	_, _ = w.Write(img)

@@ -174,6 +174,10 @@ async function overview() {
       const list = byId('providers');
       list.replaceChildren(...(body.providers || []).map((provider) => element('li', provider.name)));
     }],
+    ['/admin/logs?limit=8', (body) => {
+      const events = (body.items || []).map((event) => element('li', `${event.action}: ${event.subject}`));
+      byId('audit-events').replaceChildren(...(events.length ? events : [element('li', 'No file activity yet.') ]));
+    }],
   ];
   const results = await Promise.allSettled(requests.map(async ([path, display]) => display(await api(path))));
   const failure = results.find((result) => result.status === 'rejected');

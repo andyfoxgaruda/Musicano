@@ -49,6 +49,8 @@ type App struct {
 	listenBrainz *external.ListenBrainz
 	eventMu      sync.Mutex
 	watchers     map[chan string]struct{}
+	artworkCache artworkCache
+	artworkSlots chan struct{}
 }
 
 func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
@@ -85,6 +87,7 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
 	a := &App{cfg: cfg, db: db, log: logger, libraries: map[int64]library{}, scanWake: make(chan struct{}, 1), limiter: map[string]loginWindow{}, watchers: map[chan string]struct{}{}, legacyKeys: map[string]legacyEntry{}, legacySalt: token()}
 	a.musicBrainz = external.NewMusicBrainz(cfg.MusicBrainzContact)
 	a.listenBrainz = external.NewListenBrainz(cfg.ListenBrainzContact)
+	a.artworkSlots = make(chan struct{}, 2)
 	if err := a.initialize(ctx, data); err != nil {
 		a.Close()
 		return nil, err

@@ -175,13 +175,15 @@ func openFixture(t *testing.T) *Service {
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(`PRAGMA foreign_keys=ON;
 CREATE TABLE users(id INTEGER PRIMARY KEY, role TEXT NOT NULL);
-CREATE TABLE tracks(id INTEGER PRIMARY KEY, library_id INTEGER, title TEXT, artist TEXT, album TEXT, genre TEXT, digest TEXT, available INTEGER);
+CREATE TABLE tracks(id INTEGER PRIMARY KEY, library_id INTEGER, title TEXT, artist TEXT, album TEXT, genre TEXT, digest TEXT, available INTEGER,
+  format TEXT DEFAULT 'flac', artwork INTEGER DEFAULT 1, duration_ms INTEGER DEFAULT 1000, sample_rate INTEGER DEFAULT 44100,
+  bit_depth INTEGER DEFAULT 16, bitrate INTEGER DEFAULT 640000);
 CREATE TABLE library_permissions(user_id INTEGER,library_id INTEGER,can_write INTEGER);
 CREATE TABLE playlists(id INTEGER PRIMARY KEY,user_id INTEGER,created_at INTEGER);
 CREATE TABLE playlist_items(playlist_id INTEGER,track_id INTEGER);
 INSERT INTO users VALUES(1,'user'),(2,'admin');
 INSERT INTO library_permissions VALUES(1,10,0);
-INSERT INTO tracks VALUES(1,10,'A','Artist','Album','Genre','one',1),(2,10,'B','Artist','Album','Genre','two',1),
+INSERT INTO tracks(id,library_id,title,artist,album,genre,digest,available) VALUES(1,10,'A','Artist','Album','Genre','one',1),(2,10,'B','Artist','Album','Genre','two',1),
   (3,11,'Private','','','','three',1),(4,10,'Missing','','','','four',0);`)
 	if err != nil {
 		t.Fatal(err)

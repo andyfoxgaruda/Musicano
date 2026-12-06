@@ -640,6 +640,21 @@ paths:
       responses:
         "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
         "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/settings:
+    get:
+      summary: Read runtime configuration flags without exposing secrets
+      operationId: getAdminSettings
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/logs:
+    get:
+      summary: List recorded administrator file activity
+      operationId: getAdminLogs
+      parameters: [{"name":"limit","in":"query","schema":{"type":"integer"}},{"name":"offset","in":"query","schema":{"type":"integer"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"user_id":{"type":"integer","nullable":true},"action":{"type":"string"},"subject":{"type":"string"},"created_at":{"type":"integer"}}}}}}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
   /admin/health:
     get:
       summary: "Read database health"

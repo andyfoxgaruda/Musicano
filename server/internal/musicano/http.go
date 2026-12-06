@@ -85,6 +85,8 @@ func (a *App) Handler(ctx context.Context) (http.Handler, error) {
 	private("PUT /api/v1/tracks/{id}/artwork", a.editArtwork)
 	private("GET /api/v1/events", a.events)
 	admin("GET /api/v1/admin/status", a.adminStatus)
+	admin("GET /api/v1/admin/settings", a.adminSettings)
+	admin("GET /api/v1/admin/logs", a.adminLogs)
 	admin("GET /api/v1/admin/health", a.health)
 	admin("GET /api/v1/admin/diagnostics", a.adminStatus)
 	admin("GET /api/v1/admin/users", a.adminUsers)

@@ -12,21 +12,27 @@ import (
 	"time"
 )
 
-const trackFields = `t.id,t.title,t.artist,t.album,t.genre`
+const trackFields = `t.id,t.title,t.artist,t.album,t.genre,t.format,t.artwork,t.duration_ms,t.sample_rate,t.bit_depth,t.bitrate`
 const trackScope = `t.available=1 AND (u.role='admin' OR EXISTS(
 SELECT 1 FROM library_permissions p WHERE p.user_id=u.id AND p.library_id=t.library_id))`
 
 type Track struct {
-	ID     int64  `json:"id"`
-	Title  string `json:"title"`
-	Artist string `json:"artist"`
-	Album  string `json:"album"`
-	Genre  string `json:"genre"`
-	Reason string `json:"reason,omitempty"`
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Artist     string `json:"artist"`
+	Album      string `json:"album"`
+	Genre      string `json:"genre"`
+	Format     string `json:"format"`
+	Artwork    bool   `json:"artwork"`
+	DurationMS int64  `json:"duration_ms"`
+	SampleRate int    `json:"sample_rate"`
+	BitDepth   int    `json:"bit_depth"`
+	Bitrate    int    `json:"bitrate"`
+	Reason     string `json:"reason,omitempty"`
 }
 
 func (t *Track) dest() []any {
-	return []any{&t.ID, &t.Title, &t.Artist, &t.Album, &t.Genre}
+	return []any{&t.ID, &t.Title, &t.Artist, &t.Album, &t.Genre, &t.Format, &t.Artwork, &t.DurationMS, &t.SampleRate, &t.BitDepth, &t.Bitrate}
 }
 
 type example struct {

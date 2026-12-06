@@ -100,6 +100,7 @@ func TestAuthenticationRotationAndLibraryPermissions(t *testing.T) {
 	listener := tokenResponse(t, w).AccessToken
 	requireStatus(t, request(h, "GET", "/api/v1/tracks/1/stream", "", listener), 404)
 	requireStatus(t, request(h, "GET", "/api/v1/admin/users", "", listener), 403)
+	requireStatus(t, request(h, "GET", "/api/v1/admin/logs", "", listener), 403)
 	requireStatus(t, request(h, "PUT", "/api/v1/admin/users/2/libraries/1", `{"read":true,"write":false}`, admin), 204)
 	requireStatus(t, request(h, "GET", "/api/v1/tracks/1/stream", "", listener), 200)
 	requireStatus(t, request(h, "DELETE", "/api/v1/files/1", "", listener, "X-Musicano-Confirm", "trash"), 403)
@@ -182,6 +183,11 @@ func TestCatalogueRangesFileOperationsAndState(t *testing.T) {
 		t.Fatal("playlist lost track through move and restore")
 	}
 	requireStatus(t, request(h, "POST", "/api/v1/admin/backup", "", access), 201)
+	w = request(h, "GET", "/api/v1/admin/logs?limit=1", "", access)
+	requireStatus(t, w, 200)
+	if !strings.Contains(w.Body.String(), `"action":"file.restore"`) {
+		t.Fatal("audit feed did not contain the latest file action")
+	}
 }
 
 func TestDAVAndSubsonic(t *testing.T) {

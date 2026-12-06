@@ -43,6 +43,46 @@ func (a *App) adminStatus(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, 200, map[string]any{"tracks": tracks, "duplicate_files": duplicates, "users": users, "scan": a.scanStatus(), "writable": a.cfg.Writable, "webdav": a.cfg.WebDAV})
 }
 
+func (a *App) adminSettings(w http.ResponseWriter, r *http.Request) {
+	jsonResponse(w, 200, map[string]any{
+		"scan_on_start": a.cfg.ScanOnStart, "watch_files": a.cfg.Watch, "scan_interval": a.cfg.Interval.String(),
+		"writable": a.cfg.Writable, "webdav": a.cfg.WebDAV, "legacy_password_auth": a.cfg.LegacyAuth,
+		"analysis_enabled": a.cfg.FFmpeg != "", "probe_enabled": a.cfg.FFprobe != "", "upload_limit": a.cfg.UploadLimit,
+	})
+}
+
+func (a *App) adminLogs(w http.ResponseWriter, r *http.Request) {
+	limit, offset := page(r)
+	rows, err := a.db.QueryContext(r.Context(), `SELECT id,user_id,action,subject,created_at FROM audit_events
+	 ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`, limit, offset)
+	if err != nil {
+		a.failure(w, err)
+		return
+	}
+	defer rows.Close()
+	type entry struct {
+		ID        int64  `json:"id"`
+		UserID    *int64 `json:"user_id"`
+		Action    string `json:"action"`
+		Subject   string `json:"subject"`
+		CreatedAt int64  `json:"created_at"`
+	}
+	items := []entry{}
+	for rows.Next() {
+		var item entry
+		if err = rows.Scan(&item.ID, &item.UserID, &item.Action, &item.Subject, &item.CreatedAt); err != nil {
+			a.failure(w, err)
+			return
+		}
+		items = append(items, item)
+	}
+	if err = rows.Err(); err != nil {
+		a.failure(w, err)
+		return
+	}
+	jsonResponse(w, 200, map[string]any{"items": items})
+}
+
 func (a *App) adminUsers(w http.ResponseWriter, r *http.Request) {
 	limit, offset := page(r)
 	rows, err := a.db.QueryContext(r.Context(), "SELECT id,username,role FROM users ORDER BY id LIMIT ? OFFSET ?", limit, offset)
