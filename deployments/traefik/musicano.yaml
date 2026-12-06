@@ -1,0 +1,14 @@
+# Dynamic file provider configuration, with a certificates resolver named letsencrypt.
+http:
+  routers:
+    musicano:
+      rule: Host(`music.example.com`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: letsencrypt
+      service: musicano
+  services:
+    musicano:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:4747

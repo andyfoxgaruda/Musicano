@@ -1,0 +1,138 @@
+name: Application checks and builds
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.12'
+          cache-dependency-path: server/go.sum
+      - name: Install media analysis tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Verify formatting, dependencies and static checks
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go mod verify
+          go vet ./...
+          node --check internal/compat/admin/admin.js
+      - name: Test with the actual media helpers
+        run: MUSICANO_TEST_FFPROBE=ffprobe go test -race ./...
+      - name: Build Linux servers
+        run: |
+          mkdir -p ../dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../dist/musicano-linux-amd64 ./cmd/musicano
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o ../dist/musicano-linux-arm64 ./cmd/musicano
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicano-server-linux
+          path: dist/musicano-linux-*
+          if-no-files-found: error
+
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate Compose
+        run: docker compose config --quiet
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          tags: musicano:ci
+          outputs: type=oci,dest=/tmp/musicano-image.tar
+      - name: Smoke test the Compose service
+        run: |
+          mkdir music
+          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=440:duration=1 -c:a flac music/test.flac
+          docker compose up --build --wait
+          curl --fail http://localhost:4747/healthz
+      - name: Capture service logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop the Compose service
+        if: always()
+        run: docker compose down
+
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicano-android-debug
+          path: client/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - run: rustup toolchain install stable --profile minimal
+      - run: flutter build windows --release
+      - name: Build the Windows installer
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          & $compiler '..\deployments\windows\musicano.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicano-windows-x64
+          path: |
+            client/build/windows/x64/runner/Release/
+            dist/Musicano-Setup-x64.exe
+          if-no-files-found: error

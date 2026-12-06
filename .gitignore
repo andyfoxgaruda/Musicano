@@ -16,6 +16,11 @@ secrets.json
 /music/
 /media/
 /private/
+/data/
+/cache/
+/dist/
+/server/musicano
+/server/musicano.exe
 *.mp3
 *.flac
 *.m4a
@@ -24,3 +29,10 @@ secrets.json
 *.opus
 *.aac
 *.aiff
+*.aif
+*.alac
+*.oga
+*.wv
+*.ape
+*.dsf
+*.dff
