@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Musicano administration</title>
+  <link rel="stylesheet" href="admin.css">
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true">♫</span><h1 id="server-name">Musicano</h1></div>
+    <nav id="navigation" aria-label="Administration" hidden>
+      <button type="button" data-view="overview">Overview</button>
+      <button type="button" data-view="library">Library</button>
+      <button type="button" data-view="files">Files</button>
+      <button type="button" data-view="users">Users</button>
+    </nav>
+    <button type="button" id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <p id="message" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="auth" class="panel narrow">
+      <h2 id="auth-title">Sign in</h2>
+      <form id="sign-in">
+        <label>Username <input name="username" required maxlength="64" autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required maxlength="512" autocomplete="current-password"></label>
+        <label id="setup-field" hidden>Server setup key <input name="setup_key" type="password" autocomplete="off"></label>
+        <button id="sign-in-submit" class="primary">Sign in</button>
+      </form>
+    </section>
+    <div id="console" hidden>
+      <section id="overview" data-panel>
+        <div class="section-title"><h2>Overview</h2><button id="refresh-overview">Refresh status</button></div>
+        <div class="status-grid">
+          <article class="panel"><h3>Library scan</h3><dl id="scan-state"></dl><button class="primary" id="scan">Scan libraries</button></article>
+          <article class="panel"><h3>Audio analysis</h3><dl id="analysis-state"></dl><div class="actions"><button id="pause">Pause</button><button id="resume">Resume</button><button id="retry">Retry failures</button></div></article>
+          <article class="panel"><h3>Server</h3><dl id="system-state"></dl><div class="actions"><button id="backup">Create backup</button><button id="health">Check health</button><a href="/api/v1/openapi.yaml">OpenAPI</a></div></article>
+          <article class="panel"><h3>Providers</h3><ul id="providers"></ul></article>
+          <article class="panel"><h3>Recent file activity</h3><ul id="audit-events"></ul></article>
+        </div>
+      </section>
+      <section id="library" data-panel hidden>
+        <div class="section-title"><h2>Library</h2></div>
+        <form id="search" class="actions search" role="search">
+          <label class="grow">Search tracks <input name="q" type="search" placeholder="Title, artist or album"></label>
+          <button class="primary">Search</button>
+        </form>
+        <audio id="player" controls hidden></audio>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Album</th><th scope="col">Format</th><th scope="col">Actions</th></tr></thead>
+          <tbody id="tracks"></tbody>
+        </table></div>
+        <div class="actions page-controls"><button id="previous">Previous</button><output id="page"></output><button id="next">Next</button></div>
+      </section>
+      <section id="files" data-panel hidden>
+        <div class="section-title"><h2>Files</h2><button id="refresh-files">Refresh</button></div>
+        <div class="status-grid">
+          <article class="panel">
+            <h3>Upload audio</h3>
+            <form id="upload">
+              <label>Library <select name="library_id" class="library-select" required></select></label>
+              <label>Relative destination <input name="path" required placeholder="Artist/Album/Track.flac"></label>
+              <label>Original audio file <input name="file" type="file" required></label>
+              <button class="primary">Upload</button>
+            </form>
+          </article>
+          <article class="panel">
+            <h3>Create directory</h3>
+            <form id="mkdir">
+              <label>Library <select name="library_id" class="library-select" required></select></label>
+              <label>Relative directory <input name="path" required placeholder="Artist/Album"></label>
+              <button>Create directory</button>
+            </form>
+          </article>
+        </div>
+        <article class="panel trash"><h3>Trash</h3><ul id="trash"></ul></article>
+      </section>
+      <section id="users" data-panel hidden>
+        <div class="section-title"><h2>Users</h2><button id="refresh-users">Refresh</button></div>
+        <div class="status-grid">
+          <article class="panel"><h3>Accounts</h3><ul id="user-list"></ul></article>
+          <article class="panel"><h3>Create account</h3>
+            <form id="new-user">
+              <label>Username <input name="username" required maxlength="64" autocomplete="off"></label>
+              <label>Password <input name="password" type="password" required minlength="12" maxlength="512" autocomplete="new-password"></label>
+              <label>Role <select name="role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+              <button class="primary">Create account</button>
+            </form>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="track-dialog">
+    <form id="track-action">
+      <h2 id="track-action-title"></h2>
+      <p class="notice dialog-error" role="alert" hidden></p>
+      <div id="track-fields"></div>
+      <div class="actions"><button class="primary" id="submit-track">Save</button><button type="button" id="cancel-track">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="permission-dialog">
+    <form id="permission-form">
+      <h2>Set library access</h2>
+      <p class="notice dialog-error" role="alert" hidden></p>
+      <p id="permission-user"></p>
+      <label>Library <select name="library_id" required></select></label>
+      <label>Access <select name="access"><option value="">Choose access</option><option value="none">No access</option><option value="read">Read</option><option value="write">Read and write</option></select></label>
+      <div class="actions"><button class="primary">Apply access</button><button type="button" id="cancel-permission">Cancel</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

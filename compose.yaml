@@ -1,0 +1,31 @@
+services:
+  musicano:
+    build:
+      context: .
+    restart: unless-stopped
+    ports:
+      - "${MUSICANO_BIND_ADDRESS:-127.0.0.1}:4747:4747"
+    environment:
+      MUSICANO_NAME: "${MUSICANO_NAME:-Musicano}"
+      MUSICANO_PORT: "4747"
+      MUSICANO_MUSIC_PATH: /music
+      MUSICANO_DATA_PATH: /data
+      MUSICANO_SETUP_KEY: "${MUSICANO_SETUP_KEY:-}"
+      MUSICANO_SCAN_ON_START: "true"
+      MUSICANO_WATCH_FILES: "${MUSICANO_WATCH_FILES:-true}"
+      MUSICANO_WRITE_FILES: "${MUSICANO_WRITE_FILES:-false}"
+      MUSICANO_WEBDAV: "${MUSICANO_WEBDAV:-false}"
+      MUSICANO_LEGACY_PASSWORD_AUTH: "${MUSICANO_LEGACY_PASSWORD_AUTH:-false}"
+      MUSICANO_MUSICBRAINZ_CONTACT: "${MUSICANO_MUSICBRAINZ_CONTACT:-}"
+      MUSICANO_LISTENBRAINZ_CONTACT: "${MUSICANO_LISTENBRAINZ_CONTACT:-}"
+    volumes:
+      - type: bind
+        source: "${MUSICANO_HOST_MUSIC:-./music}"
+        target: /music
+        read_only: ${MUSICANO_MUSIC_READ_ONLY:-true}
+        bind:
+          create_host_path: false
+      - musicano-data:/data
+
+volumes:
+  musicano-data:
