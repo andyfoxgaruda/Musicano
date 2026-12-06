@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.25.12'
+          go-version: '1.26.11'
           cache-dependency-path: server/go.sum
       - name: Install media analysis tools
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -32,6 +32,8 @@ jobs:
           go mod verify
           go vet ./...
           node --check internal/compat/admin/admin.js
+      - name: Scan Go dependencies for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Test with the actual media helpers
         run: MUSICANO_TEST_FFPROBE=ffprobe go test -race ./...
       - name: Build Linux servers
@@ -100,7 +102,18 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug
+      - name: Build the Android APK
+        shell: bash
+        run: |
+          set -o pipefail
+          for delay in 0 30 60; do
+            sleep "$delay"
+            if flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/musicano-gradle.log"; then
+              exit 0
+            fi
+            grep -Eq 'Received status code (429|502|503|504)' "$RUNNER_TEMP/musicano-gradle.log" || exit 1
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: musicano-android-debug

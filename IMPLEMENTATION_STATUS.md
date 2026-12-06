@@ -40,4 +40,4 @@ This feature branch contains a working local-library milestone. Evidence below d
 - **Administration and sync** — configurable CORS, broader audit and device state coverage, library provisioning through Admin, fuller recommendation controls and the complete OpenAPI schema for larger discovery payloads.
 - **Distribution** — installers and images build in CI. Signed release, native dependency redistribution review and physical-device acceptance are pending.
 
-See the [verified CI run](https://github.com/andyfoxgaruda/Musicano/actions/runs/47588161768) and track outstanding work in [GitHub Issues](https://github.com/andyfoxgaruda/Musicano/issues).
+The Go dependency scan reported no known reachable vulnerabilities with Go 1.26.11 and the updated networking dependencies. CI runs the same scanner. See [CI runs](https://github.com/andyfoxgaruda/Musicano/actions) and [open issues](https://github.com/andyfoxgaruda/Musicano/issues).

@@ -1,6 +1,6 @@
 # Reproducing the builds
 
-Use Go 1.25.12, Flutter 3.38.9, and the platform tooling described in the [client README](../client/README.md). The [GitHub Actions workflow](../.github/workflows/build.yml) runs the same commands in clean checkouts.
+Use Go 1.26.11, Flutter 3.38.9, and the platform tooling described in the [client README](../client/README.md). The [GitHub Actions workflow](../.github/workflows/build.yml) runs the same commands in clean checkouts.
 
 ## Go
 
@@ -10,6 +10,7 @@ Run from `server/`.
 go mod verify
 gofmt -l cmd internal
 go vet ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 go test -v ./...
 ```
 

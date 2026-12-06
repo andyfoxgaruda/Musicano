@@ -8,3 +8,4 @@
 - Added automatic FFmpeg analysis, personalized local radio, discovery mixes, and private listening history.
 - Added Windows and Android Flutter clients, offline downloads, and opted-in MusicBrainz and ListenBrainz metadata queries.
 - Added local Compose deployment, reverse-proxy examples, reproducible build workflows, and acceptance documentation.
+- Updated the server toolchain and networking dependencies and added a Go vulnerability scan to CI.

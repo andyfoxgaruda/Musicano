@@ -12,7 +12,7 @@ The provided Compose file builds from source and stores SQLite state in the `mus
 
 ## Native Go server
 
-Install Go 1.25.12 and FFmpeg with FFprobe available on PATH. Create separate music and data directories. From `server/`, run `go build -trimpath ./cmd/musicano` and start the resulting program with the settings below. On Windows the executable is `musicano.exe`.
+Install Go 1.26.11 and FFmpeg with FFprobe available on PATH. Create separate music and data directories. From `server/`, run `go build -trimpath ./cmd/musicano` and start the resulting program with the settings below. On Windows the executable is `musicano.exe`.
 
 | Setting | Default and purpose |
 | --- | --- |
