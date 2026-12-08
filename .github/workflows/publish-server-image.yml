@@ -1,0 +1,38 @@
+name: Publish Musicano server preview
+on:
+  push:
+    branches: [codex/publish-server-image]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/andyfoxgaruda/musicano:sha-17786e3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build Musicano
+        run: |
+          docker buildx build --load --platform linux/amd64 --tag "$IMAGE" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" .
+      - name: Test container and its health check
+        run: |
+          mkdir -p "$RUNNER_TEMP/music"
+          chmod 755 "$RUNNER_TEMP/music"
+          docker run -d --name musicano-test --publish 127.0.0.1:4747:4747 \
+            --mount "type=bind,source=$RUNNER_TEMP/music,target=/music,readonly" "$IMAGE"
+          trap 'docker logs musicano-test; docker rm -f musicano-test' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:4747/healthz
+          curl --fail --silent --show-error http://127.0.0.1:4747/admin/ | grep 'data-view="connections"'
+      - name: Publish to GHCR
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE"
