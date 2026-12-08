@@ -27,7 +27,7 @@ jobs:
           docker run -d --name musicano-test --publish 127.0.0.1:4747:4747 \
             --mount "type=bind,source=$RUNNER_TEMP/music,target=/music,readonly" "$IMAGE"
           trap 'docker logs musicano-test; docker rm -f musicano-test' EXIT
-          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:4747/healthz
+          curl --fail --silent --show-error --max-time 4 --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:4747/healthz
           curl --fail --silent --show-error http://127.0.0.1:4747/admin/ | grep 'data-view="connections"'
       - name: Publish to GHCR
         env:
