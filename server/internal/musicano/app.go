@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -41,6 +42,7 @@ type App struct {
 	stopWorkers   context.CancelFunc
 	workers       sync.WaitGroup
 	libraryParent string
+	autoSetupKey  string
 	watchWake     chan struct{}
 	scanAll       bool
 	scanPending   map[int64]bool
@@ -100,7 +102,32 @@ func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*App, error) {
 		a.Close()
 		return nil, err
 	}
+	if a.cfg.SetupKey == "" {
+		var empty bool
+		if err := a.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&empty); err != nil {
+			a.Close()
+			return nil, err
+		}
+		if empty {
+			a.autoSetupKey = token()
+			a.cfg.SetupKey = a.autoSetupKey
+		}
+	}
 	return a, nil
+}
+
+// SetupURL returns the first-run link for the local server operator.
+func (a *App) SetupURL() string {
+	if a.autoSetupKey == "" {
+		return ""
+	}
+	_, port, err := net.SplitHostPort(a.cfg.Address)
+	if err != nil {
+		return ""
+	}
+	u := url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", port),
+		Path: "/admin/", Fragment: "setup=" + a.autoSetupKey}
+	return u.String()
 }
 
 func (a *App) Close() error {

@@ -4,9 +4,9 @@
 
 1. Copy `.env.example` to `.env`.
 2. Set `MUSICANO_HOST_MUSIC` to the path of your collection. Give container UID/GID 10001 read access to its files and traverse access to directories.
-3. Set `MUSICANO_SETUP_KEY` to a unique random string of at least 16 characters.
-4. Run `docker compose up --build -d`. Open `http://localhost:4747/admin/`, create the first administrator, and sign in.
-5. Check scan and analysis progress on the dashboard. Remove the setup key from `.env` after activating the administrator account and apply the configuration with `docker compose up -d`.
+3. Run `docker compose up -d`.
+4. Run `docker compose logs musicano` and open the first-run link to create the administrator.
+5. Check scan and analysis progress on the dashboard.
 
 The provided Compose file builds from source and stores SQLite state in the `musicano-data` volume. It binds port 4747 to loopback. Set `MUSICANO_BIND_ADDRESS` to a trusted LAN address when other devices need direct access. Keep the music bind read-only for playback. To enable writes, set `MUSICANO_MUSIC_READ_ONLY=false` and `MUSICANO_WRITE_FILES=true`, then grant the container user write access to the target directories and assign write permission in Admin. Use an existing same-filesystem path for moves, uploads and trash.
 
@@ -23,7 +23,7 @@ Install Go 1.26.11 and FFmpeg with FFprobe available on PATH. Create separate mu
 | `MUSICANO_LIBRARY_PARENT` | Optional directory whose existing child folders administrators may add as separate libraries. |
 | `MUSICANO_PUBLIC_URL` | Optional HTTPS URL shown in Admin → Connections. Include a reverse-proxy path prefix if used. |
 | `MUSICANO_DATA_PATH` | `./data`. Use a local disk with space for SQLite and backups. |
-| `MUSICANO_SETUP_KEY` | Required before first administrator setup. |
+| `MUSICANO_SETUP_KEY` | Optional explicit key of at least 16 characters. With no key set, Musicano prints a one-time local setup link for the operator. |
 | `MUSICANO_SCAN_ON_START` | `true` |
 | `MUSICANO_SCAN_INTERVAL` | `6h` |
 | `MUSICANO_WATCH_FILES` | `true`. Watch errors fall back to scans. |
@@ -77,3 +77,5 @@ To restore, stop Musicano, retain a copy of the existing data directory, and res
 - A failed analysis can be retried in Admin. Inspect the same track's metadata or use original download to verify source readability.
 - For direct Docker LAN access, verify the published interface and host firewall. For remote connections, verify the proxy certificate and WebSocket upgrades.
 - If a move or upload reports a conflict, inspect the destination before choosing another path. Restore a trashed item through Admin or the REST API.
+
+If you restart the server before creating your administrator account, use the newest setup link. The fragment contains the setup token and is removed from the browser address before sign-in. Keep the setup link and bootstrap logs private until the first admin has been created.

@@ -4,6 +4,11 @@ const byId = (id) => document.getElementById(id);
 const state = { tokens: null, refreshing: null, setup: false, query: '', offset: 0, audioURL: null, trackAction: null };
 const pageSize = 40;
 const apiRoot = new URL('../api/v1', document.baseURI).pathname;
+const setupFragment = new URLSearchParams(location.hash.slice(1));
+let setupToken = setupFragment.get('setup') || '';
+if (setupFragment.has('setup')) {
+  history.replaceState(history.state, '', location.pathname + location.search);
+}
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -74,7 +79,9 @@ async function fetchAPI(path, options = {}, retry = true) {
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || 'Request failed (' + response.status + ').');
+    const error = new Error(body.error || 'Request failed (' + response.status + ').');
+    error.status = response.status;
+    throw error;
   }
   return response;
 }
@@ -114,16 +121,27 @@ async function checkServer() {
   state.setup = server.setup_required;
   byId('auth-title').textContent = state.setup ? 'Create an administrator' : 'Sign in';
   byId('sign-in-submit').textContent = state.setup ? 'Create account' : 'Sign in';
-  byId('setup-field').hidden = !state.setup;
+  byId('setup-field').hidden = !state.setup || Boolean(setupToken);
   const setupKey = byId('sign-in').elements.setup_key;
-  setupKey.required = state.setup;
+  setupKey.required = state.setup && !setupToken;
   byId('sign-in').elements.password.autocomplete = state.setup ? 'new-password' : 'current-password';
 }
 
 form('sign-in', async (data, target) => {
   const credentials = { username: data.get('username'), password: data.get('password') };
   if (state.setup) {
-    await send('/auth/setup', 'POST', { ...credentials, setup_key: data.get('setup_key') });
+    try {
+      await send('/auth/setup', 'POST', { ...credentials, setup_key: setupToken || data.get('setup_key') });
+    } catch (error) {
+      // The link can expire when the container restarts before setup.
+      if (setupToken && error.status === 403) {
+        setupToken = '';
+        await checkServer();
+        throw new Error('This setup link expired. Open the current link from the server logs.');
+      }
+      throw error;
+    }
+    setupToken = '';
     state.setup = false;
   }
   state.tokens = await send('/auth/login', 'POST', credentials);

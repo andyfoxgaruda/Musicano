@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -40,9 +41,16 @@ func serve(logger *slog.Logger) error {
 	}
 	server := &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout: 90 * time.Second, MaxHeaderBytes: 32 << 10, BaseContext: func(_ net.Listener) context.Context { return ctx }}
+	listener, err := net.Listen("tcp", cfg.Address)
+	if err != nil {
+		return err
+	}
 	errs := make(chan error, 1)
-	go func() { errs <- server.ListenAndServe() }()
+	go func() { errs <- server.Serve(listener) }()
 	logger.Info("Musicano listening", "address", cfg.Address)
+	if link := app.SetupURL(); link != "" {
+		fmt.Fprintln(os.Stderr, "Create the first administrator:", link)
+	}
 	select {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 15*time.Second)
