@@ -1,0 +1,12 @@
+services:
+  musicano:
+    image: ghcr.io/andyfoxgaruda/musicano:0.1.0-server.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4747:4747"
+    volumes:
+      - ./music:/music:ro
+      - musicano-data:/data
+
+volumes:
+  musicano-data:

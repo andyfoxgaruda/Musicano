@@ -1,0 +1,67 @@
+name: Publish Musicano server setup preview
+on:
+  push:
+    branches: [codex/server-setup-downloads]
+permissions:
+  contents: write
+  packages: write
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/andyfoxgaruda/musicano:0.1.0-server.1
+      VERSION: v0.1.0-server.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test server
+        working-directory: server
+        run: go test ./...
+      - name: Build container
+        run: |
+          docker buildx build --load --platform linux/amd64 --tag "$IMAGE" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" .
+      - name: Verify automatic setup in the container
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/music"
+          chmod 755 "$RUNNER_TEMP/music"
+          docker run -d --name musicano-test --publish 127.0.0.1:4747:4747 \
+            --mount "type=bind,source=$RUNNER_TEMP/music,target=/music,readonly" "$IMAGE"
+          trap 'docker logs musicano-test 2>&1 | sed -E "s/(#setup=)[a-f0-9]+/\1[redacted]/g"; docker rm -f musicano-test' EXIT
+          curl -fsS --max-time 4 --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:4747/healthz
+          curl -fsS http://127.0.0.1:4747/admin/ | grep -q 'data-view="connections"'
+          token="$(docker logs musicano-test 2>&1 | sed -nE 's/.*#setup=([a-f0-9]{64})$/\1/p')"
+          test "${#token}" -eq 64
+          printf '::add-mask::%s\n' "$token"
+          jq -nc --arg token "$token" '{username:"admin",password:"container-fixture-only",setup_key:$token}' |
+            curl -fsS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:4747/api/v1/auth/setup
+          curl -fsS http://127.0.0.1:4747/api/v1/server | jq -e '.setup_required == false'
+      - name: Package native server downloads
+        shell: bash
+        run: |
+          mkdir -p packages linux windows
+          (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../linux/musicano ./cmd/musicano)
+          (cd server && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o ../windows/musicano.exe ./cmd/musicano)
+          cp LICENSE linux/
+          cp LICENSE windows/
+          tar -C linux -czf packages/musicano-server-linux-amd64.tar.gz .
+          (cd windows && zip ../packages/musicano-server-windows-amd64.zip musicano.exe LICENSE)
+          (cd packages && sha256sum musicano-server-* > SHA256SUMS)
+      - name: Publish container and server preview downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE"
+          gh release create "$VERSION" packages/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title 'Musicano Server Preview' \
+            --notes "Server-only preview with automatic first-run setup. Docker image is $IMAGE. Native Linux and Windows AMD64 builds and checksums are attached."

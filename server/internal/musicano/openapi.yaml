@@ -1,0 +1,829 @@
+openapi: 3.0.3
+info:
+  title: Musicano API
+  version: 0.1.0-dev
+  description: Authenticated local library, playback, administration and discovery API.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /openapi.yaml:
+    get:
+      summary: Download this OpenAPI document
+      operationId: getOpenAPIDocument
+      security: []
+      responses:
+        "200": {"description":"OpenAPI specification","content":{"application/yaml":{"schema":{"type":"string"}}}}
+  /server:
+    get:
+      summary: "Identify the server and check whether first-run setup is required"
+      operationId: "getServer"
+      security: []
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"setup_required":{"type":"boolean"}}}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/setup:
+    post:
+      summary: "Create the first administrator"
+      operationId: "postAuthSetup"
+      security: []
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"username":{"type":"string"},"password":{"type":"string"},"setup_key":{"type":"string"}},"required":["username","password","setup_key"]}}}}
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"created":{"type":"boolean"}}}}}}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/login:
+    post:
+      summary: "Issue access and refresh tokens"
+      operationId: "postAuthLogin"
+      security: []
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"username":{"type":"string"},"password":{"type":"string"}},"required":["username","password"]}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tokens"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/refresh:
+    post:
+      summary: "Rotate short-lived access and refresh tokens"
+      operationId: "postAuthRefresh"
+      security: []
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"refresh_token":{"type":"string"}},"required":["refresh_token"]}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tokens"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/logout:
+    post:
+      summary: "Revoke the active session"
+      operationId: "postAuthLogout"
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/me:
+    get:
+      summary: "Read account identity and role"
+      operationId: "getAuthMe"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/User"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/sessions:
+    get:
+      summary: "List unexpired sessions"
+      operationId: "getAuthSessions"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"sessions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"created_at":{"type":"integer","format":"int64"},"expires_at":{"type":"integer","format":"int64"},"current":{"type":"boolean"}}}}},"required":["sessions"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /auth/sessions/{id}:
+    delete:
+      summary: "Revoke an owned session"
+      operationId: "deleteAuthSessionsId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /libraries:
+    get:
+      summary: "List visible configured libraries"
+      operationId: "getLibraries"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"libraries":{"type":"array","items":{"$ref":"#/components/schemas/Library"}}},"required":["libraries"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks:
+    get:
+      summary: "List visible original files"
+      operationId: "getTracks"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"q","in":"query","required":false,"schema":{"type":"string"}},{"name":"album","in":"query","required":false,"schema":{"type":"string"}},{"name":"album_artist","in":"query","required":false,"schema":{"type":"string"}},{"name":"artist","in":"query","required":false,"schema":{"type":"string"}},{"name":"genre","in":"query","required":false,"schema":{"type":"string"}},{"name":"folder","in":"query","required":false,"schema":{"type":"string"}},{"name":"library_id","in":"query","required":false,"schema":{"type":"integer","format":"int64","minimum":1}},{"name":"parent","in":"query","required":false,"description":"Direct parent path. Requires library_id. An empty value means the library root.","schema":{"type":"string"}},{"name":"sort","in":"query","required":false,"schema":{"type":"string","enum":["recent","title","album","artist"]}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /search:
+    get:
+      summary: "Search tracks by titles, artists, albums and genres"
+      operationId: "getSearch"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"q","in":"query","required":false,"schema":{"type":"string"}},{"name":"album","in":"query","required":false,"schema":{"type":"string"}},{"name":"album_artist","in":"query","required":false,"schema":{"type":"string"}},{"name":"artist","in":"query","required":false,"schema":{"type":"string"}},{"name":"genre","in":"query","required":false,"schema":{"type":"string"}},{"name":"folder","in":"query","required":false,"schema":{"type":"string"}},{"name":"library_id","in":"query","required":false,"schema":{"type":"integer","format":"int64","minimum":1}},{"name":"parent","in":"query","required":false,"description":"Direct parent path. Requires library_id. An empty value means the library root.","schema":{"type":"string"}},{"name":"sort","in":"query","required":false,"schema":{"type":"string","enum":["recent","title","album","artist"]}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}:
+    get:
+      summary: "Read track metadata"
+      operationId: "getTracksId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Track"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /albums:
+    get:
+      summary: "List albums grouped by tags"
+      operationId: "getAlbums"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"artist":{"type":"string"},"tracks":{"type":"integer","format":"int64"},"artwork_track_id":{"type":"integer","format":"int64"}}}}},"required":["items"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /artists:
+    get:
+      summary: "List artists grouped by tags"
+      operationId: "getArtists"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"artist":{"type":"string"},"tracks":{"type":"integer","format":"int64"},"artwork_track_id":{"type":"integer","format":"int64"}}}}},"required":["items"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /genres:
+    get:
+      summary: "List genres grouped by tags"
+      operationId: "getGenres"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"artist":{"type":"string"},"tracks":{"type":"integer","format":"int64"},"artwork_track_id":{"type":"integer","format":"int64"}}}}},"required":["items"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /folders:
+    get:
+      summary: "List child directories in a visible library"
+      operationId: "getFolders"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"library_id","in":"query","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"path","in":"query","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"directories":{"type":"array","items":{"type":"string"}}},"required":["directories"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /lyrics/{id}:
+    get:
+      summary: "Read external LRC or embedded lyrics"
+      operationId: "getLyricsId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"text":{"type":"string"}}}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /artwork/{id}:
+    get:
+      summary: "Extract embedded artwork"
+      operationId: "getArtworkId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"image/png":{"schema":{"type":"string","format":"binary"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/stream:
+    get:
+      summary: "Stream original audio with byte ranges"
+      operationId: "getTracksIdStream"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"Range","in":"header","required":false,"schema":{"type":"string"}},{"name":"If-Range","in":"header","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+        "206": {"description":"Original bytes in requested range","headers":{"Content-Range":{"schema":{"type":"string"}}},"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "416": {"description":"Range not satisfiable","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    head:
+      summary: "Read original stream headers"
+      operationId: "headTracksIdStream"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"Range","in":"header","required":false,"schema":{"type":"string"}},{"name":"If-Range","in":"header","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success"}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/download:
+    get:
+      summary: "Download the original audio file"
+      operationId: "getTracksIdDownload"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"Range","in":"header","required":false,"schema":{"type":"string"}},{"name":"If-Range","in":"header","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+        "206": {"description":"Original bytes in requested range","headers":{"Content-Range":{"schema":{"type":"string"}}},"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "416": {"description":"Range not satisfiable","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    head:
+      summary: "Read original download headers"
+      operationId: "headTracksIdDownload"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"Range","in":"header","required":false,"schema":{"type":"string"}},{"name":"If-Range","in":"header","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success"}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/sources:
+    get:
+      summary: "List authorized local playback sources"
+      operationId: "getTracksIdSources"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"sources":{"type":"array","items":{"$ref":"#/components/schemas/PlaybackSource"}}},"required":["sources"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/resolve-playback:
+    post:
+      summary: "Resolve the authorized local playback source"
+      operationId: "postTracksIdResolvePlayback"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PlaybackSource"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers:
+    get:
+      summary: "List enabled provider capabilities"
+      operationId: "getProviders"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"providers":{"type":"array","items":{"$ref":"#/components/schemas/Provider"}}},"required":["providers"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/local/capabilities:
+    get:
+      summary: "Read local provider capabilities"
+      operationId: "getProvidersLocalCapabilities"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Provider"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/local/status:
+    get:
+      summary: "Read local provider status"
+      operationId: "getProvidersLocalStatus"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Provider"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/local/library:
+    get:
+      summary: "Read local provider library"
+      operationId: "getProvidersLocalLibrary"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"q","in":"query","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/local/search:
+    get:
+      summary: "Read local provider search"
+      operationId: "getProvidersLocalSearch"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"q","in":"query","required":false,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/local/resolve-playback:
+    post:
+      summary: "Resolve the local provider source"
+      operationId: "postProvidersLocalResolvePlayback"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"track_id":{"type":"integer","format":"int64"}},"required":["track_id"]}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PlaybackSource"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/musicbrainz/capabilities:
+    get:
+      summary: "Read enabled MusicBrainz metadata capabilities"
+      operationId: "getProvidersMusicbrainzCapabilities"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Provider"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/musicbrainz/search:
+    get:
+      summary: "Send an explicit metadata query to MusicBrainz"
+      operationId: "getProvidersMusicbrainzSearch"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"q","in":"query","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"recordings":{"type":"array","items":{"$ref":"#/components/schemas/Recording"}}},"required":["recordings"]}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /providers/listenbrainz/capabilities:
+    get:
+      summary: Read enabled ListenBrainz metadata capabilities
+      operationId: getProvidersListenBrainzCapabilities
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Provider"}}}}
+        "404": {"description":"Provider disabled"}
+  /providers/listenbrainz/similar:
+    get:
+      summary: Send an explicit recording MBID to the public ListenBrainz dataset
+      operationId: getProvidersListenBrainzSimilar
+      parameters: [{"name":"mbid","in":"query","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","required":["recordings"],"properties":{"recordings":{"type":"array","items":{"$ref":"#/components/schemas/Recording"}}}}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /queue:
+    get:
+      summary: "Read synchronized queue state"
+      operationId: "getQueue"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Queue"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    put:
+      summary: "Update the synchronized queue with its current version"
+      operationId: "putQueue"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Queue"}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Queue"}}}}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /playlists:
+    get:
+      summary: "List owned playlists"
+      operationId: "getPlaylists"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"playlists":{"type":"array","items":{"$ref":"#/components/schemas/Playlist"}}},"required":["playlists"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    post:
+      summary: "Create an owned playlist"
+      operationId: "postPlaylists"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}}}}
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Playlist"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /playlists/{id}:
+    get:
+      summary: "Read a playlist and its visible ordered tracks"
+      operationId: "getPlaylistsId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Playlist"}}}}
+        "404": {"description":"Unavailable resource","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    patch:
+      summary: "Replace playlist fields or sequence using optimistic versioning"
+      operationId: "patchPlaylistsId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"name":{"type":"string"},"version":{"type":"integer","format":"int64"},"track_ids":{"type":"array","items":{"type":"integer","format":"int64"}},"append_track_id":{"type":"integer","format":"int64","description":"Append a visible track without replacing existing items. Mutually exclusive with track_ids."}},"required":["version"]}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Playlist"}}}}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    delete:
+      summary: "Delete an owned playlist at the supplied version"
+      operationId: "deletePlaylistsId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"version","in":"query","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /files/upload:
+    post:
+      summary: "Create an audio file without replacing existing content"
+      operationId: "postFilesUpload"
+      parameters: [{"name":"library_id","in":"query","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"path","in":"query","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"path":{"type":"string"}}}}}}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /files/directories:
+    post:
+      summary: "Create a directory in a writable library"
+      operationId: "postFilesDirectories"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"library_id":{"type":"integer","format":"int64"},"path":{"type":"string"}},"required":["library_id","path"]}}}}
+      responses:
+        "201": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /files/{id}/rename:
+    patch:
+      summary: "Rename a track without replacing another file"
+      operationId: "patchFilesIdRename"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}}}}
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /files/{id}/move:
+    post:
+      summary: "Move a track within its current library"
+      operationId: "postFilesIdMove"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}}}
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /files/{id}:
+    delete:
+      summary: "Move a file to recoverable trash"
+      operationId: "deleteFilesId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"X-Musicano-Confirm","in":"header","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string"}}}}}}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /trash:
+    get:
+      summary: "List recoverable items"
+      operationId: "getTrash"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"track_id":{"type":"integer","format":"int64"},"library_id":{"type":"integer","format":"int64"},"path":{"type":"string"},"created_at":{"type":"integer","format":"int64"}}}}},"required":["items"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /trash/{id}/restore:
+    post:
+      summary: "Restore an item to its original path"
+      operationId: "postTrashIdRestore"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/metadata:
+    patch:
+      summary: "Patch embedded FLAC Vorbis comments"
+      operationId: "patchTracksIdMetadata"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"title":{"type":"string"},"artist":{"type":"string"},"album":{"type":"string"},"albumartist":{"type":"string"},"genre":{"type":"string"},"date":{"type":"string"},"tracknumber":{"type":"string"},"discnumber":{"type":"string"},"lyrics":{"type":"string"}}}}}}
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /tracks/{id}/artwork:
+    put:
+      summary: "Replace the embedded FLAC front cover"
+      operationId: "putTracksIdArtwork"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"image_base64":{"type":"string"}},"required":["image_base64"]}}}}
+      responses:
+        "204": {"description":"Success"}
+        "409": {"description":"Version or destination conflict","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /recommendations:
+    get:
+      summary: "Rank authorized tracks using local audio and listening signals"
+      operationId: "getRecommendations"
+      parameters: [{"name":"seed","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /discover/home:
+    get:
+      summary: "Read discovery collections"
+      operationId: "getDiscoverHome"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /recommendations/explain/{id}:
+    get:
+      summary: "Explain a recommendation"
+      operationId: "getRecommendationsExplainId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /similar/{trackId}:
+    get:
+      summary: "Rank tracks around an authorized reference track"
+      operationId: "getSimilarTrackId"
+      parameters: [{"name":"trackId","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /taste-profile:
+    get:
+      summary: "Read independent taste examples"
+      operationId: "getTasteProfile"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"examples":{"type":"array","items":{"type":"object"}}},"required":["examples"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /mixes:
+    get:
+      summary: "List supported mix modes"
+      operationId: "getMixes"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /mixes/{id}:
+    get:
+      summary: "Read ranked tracks for a mix"
+      operationId: "getMixesId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /sonic-journey:
+    post:
+      summary: "Find a sonic path with an optional improved intermediate track"
+      operationId: "postSonicJourney"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"from_track_id":{"type":"integer","format":"int64"},"to_track_id":{"type":"integer","format":"int64"}},"required":["from_track_id","to_track_id"]}}}}
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /radio/start:
+    post:
+      summary: "Start local radio"
+      operationId: "postRadioStart"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"seed_id":{"type":"integer","format":"int64"}}}}}}
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string"},"tracks":{"type":"array","items":{"$ref":"#/components/schemas/Track"}}}}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /radio/{id}/next:
+    post:
+      summary: "Extend a radio session"
+      operationId: "postRadioIdNext"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /recommendations/feedback:
+    post:
+      summary: "Record a private listening or feedback event"
+      operationId: "postRecommendationsFeedback"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Event"}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /radio/{id}/feedback:
+    post:
+      summary: "Record a private listening or feedback event"
+      operationId: "postRadioIdFeedback"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Event"}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /playback/events:
+    post:
+      summary: "Record a private listening or feedback event"
+      operationId: "postPlaybackEvents"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Event"}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /recommendations/settings:
+    patch:
+      summary: "Update discovery and diversity weights"
+      operationId: "patchRecommendationsSettings"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"discovery":{"type":"number"},"diversity":{"type":"number"}}}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /history:
+    get:
+      summary: "Read private listening history"
+      operationId: "getHistory"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"events":{"type":"array","items":{"type":"object"}}},"required":["events"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /statistics:
+    get:
+      summary: "Read private discovery and listening statistics"
+      operationId: "getStatistics"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /favourites:
+    get:
+      summary: "List visible favourite tracks"
+      operationId: "getFavourites"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Tracks"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    post:
+      summary: "Favourite a visible track"
+      operationId: "postFavourites"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"track_id":{"type":"integer","format":"int64"}},"required":["track_id"]}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /favourites/{id}:
+    delete:
+      summary: "Remove a favourite track"
+      operationId: "deleteFavouritesId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/status:
+    get:
+      summary: "Read administrator analysis state"
+      operationId: "getAnalysisStatus"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/jobs:
+    get:
+      summary: "Read administrator analysis state"
+      operationId: "getAnalysisJobs"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/tracks/{id}:
+    get:
+      summary: "Read administrator analysis state"
+      operationId: "getAnalysisTracksId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/start:
+    post:
+      summary: "Change administrator analysis state"
+      operationId: "postAnalysisStart"
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/pause:
+    post:
+      summary: "Change administrator analysis state"
+      operationId: "postAnalysisPause"
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/resume:
+    post:
+      summary: "Change administrator analysis state"
+      operationId: "postAnalysisResume"
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /analysis/retry:
+    post:
+      summary: "Change administrator analysis state"
+      operationId: "postAnalysisRetry"
+      parameters: [{"name":"track_id","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/status:
+    get:
+      summary: "Read administrator dashboard and library counts"
+      operationId: "getAdminStatus"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/settings:
+    get:
+      summary: Read runtime configuration flags without exposing secrets
+      operationId: getAdminSettings
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/libraries:
+    get:
+      summary: List active library roots and indexed track counts (admin only)
+      responses:
+        "200":
+          description: Active libraries and the optional server-configured parent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [libraries, library_parent]
+                properties:
+                  library_parent: {type: string}
+                  libraries:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Library"
+                        - type: object
+                          properties:
+                            path: {type: string}
+                            tracks: {type: integer}
+    post:
+      summary: Add an existing folder under the configured library parent (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, path]
+              properties:
+                name: {type: string}
+                path: {type: string, description: Relative folder path under the server-configured parent}
+      responses:
+        "201":
+          description: Library created and initial scan queued
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Library"}
+        "409": {description: Library creation disabled or conflicts with an existing library}
+  /admin/libraries/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer, format: int64}}]
+    patch:
+      summary: Rename a library while preserving its ID (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}}}
+      responses:
+        "200":
+          description: Updated library
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Library"}
+  /admin/libraries/{id}/scan:
+    post:
+      summary: Queue a single library scan (admin only)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: mode, in: query, schema: {type: string, enum: [verify]}, description: Re-read files even if size and modification time match}
+      responses:
+        "202": {description: Scan queued}
+        "404": {description: Library unavailable}
+  /admin/connections:
+    get:
+      summary: Show effective listener and connection settings (admin only)
+      responses:
+        "200":
+          description: Listener settings and protocol availability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listen_address: {type: string}
+                  public_url: {type: string}
+                  webdav: {type: boolean}
+                  legacy_password_auth: {type: boolean}
+                  writable: {type: boolean}
+  /admin/logs:
+    get:
+      summary: List recorded administrator file activity
+      operationId: getAdminLogs
+      parameters: [{"name":"limit","in":"query","schema":{"type":"integer"}},{"name":"offset","in":"query","schema":{"type":"integer"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"user_id":{"type":"integer","nullable":true},"action":{"type":"string"},"subject":{"type":"string"},"created_at":{"type":"integer"}}}}}}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/health:
+    get:
+      summary: "Read database health"
+      operationId: "getAdminHealth"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/diagnostics:
+    get:
+      summary: "Read diagnostics and server settings summary"
+      operationId: "getAdminDiagnostics"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/users:
+    get:
+      summary: "List user accounts"
+      operationId: "getAdminUsers"
+      parameters: [{"name":"limit","in":"query","required":false,"schema":{"type":"integer","format":"int64"}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","format":"int64"}}]
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"users":{"type":"array","items":{"$ref":"#/components/schemas/User"}}},"required":["users"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+    post:
+      summary: "Create a user or administrator"
+      operationId: "postAdminUsers"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"username":{"type":"string"},"password":{"type":"string"},"role":{"type":"string"}},"required":["username","password"]}}}}
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/User"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/users/{id}:
+    delete:
+      summary: "Remove another account with explicit confirmation"
+      operationId: "deleteAdminUsersId"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"X-Musicano-Confirm","in":"header","required":true,"schema":{"type":"string"}}]
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/users/{id}/libraries/{library}:
+    put:
+      summary: "Set account permissions for a library"
+      operationId: "putAdminUsersIdLibrariesLibrary"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"library","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"read":{"type":"boolean"},"write":{"type":"boolean"}},"required":["read","write"]}}}}
+      responses:
+        "204": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/backup:
+    post:
+      summary: "Create a consistent SQLite snapshot"
+      operationId: "postAdminBackup"
+      responses:
+        "201": {"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"file":{"type":"string"}},"required":["file"]}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/scan:
+    post:
+      summary: "Schedule a scan"
+      operationId: "postAdminScan"
+      responses:
+        "202": {"description":"Success"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /admin/scan/status:
+    get:
+      summary: "Read active or most recent scan status"
+      operationId: "getAdminScanStatus"
+      responses:
+        "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Scan"}}}}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+  /events:
+    get:
+      summary: "Subscribe to authenticated server events over WebSocket"
+      operationId: "getEvents"
+      responses:
+        "101": {"description":"WebSocket upgraded"}
+        "default": {"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
+components:
+  securitySchemes:
+    bearerAuth: {"type":"http","scheme":"bearer"}
+  schemas:
+    Error: {"type":"object","properties":{"error":{"type":"string"}},"required":["error"]}
+    Tokens: {"type":"object","properties":{"access_token":{"type":"string"},"refresh_token":{"type":"string"},"expires_in":{"type":"integer","format":"int64"}},"required":["access_token","refresh_token","expires_in"]}
+    Track: {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"library_id":{"type":"integer","format":"int64"},"path":{"type":"string"},"title":{"type":"string"},"artist":{"type":"string"},"album":{"type":"string"},"album_artist":{"type":"string"},"genre":{"type":"string"},"format":{"type":"string"},"duration_ms":{"type":"integer","format":"int64"},"size":{"type":"integer","format":"int64"},"sample_rate":{"type":"integer","format":"int64"},"bit_depth":{"type":"integer","format":"int64"},"bitrate":{"type":"integer","format":"int64"},"artwork":{"type":"boolean"},"disc":{"type":"integer","format":"int64"},"track_no":{"type":"integer","format":"int64"},"year":{"type":"integer","format":"int64"},"reason":{"type":"string"}},"required":["id","title","artist","album"]}
+    Tracks: {"type":"object","properties":{"tracks":{"type":"array","items":{"$ref":"#/components/schemas/Track"}}},"required":["tracks"]}
+    Queue: {"type":"object","properties":{"track_ids":{"type":"array","items":{"type":"integer","format":"int64"}},"index":{"type":"integer","format":"int64"},"position_ms":{"type":"integer","format":"int64"},"version":{"type":"integer","format":"int64"}},"required":["track_ids","index","position_ms","version"]}
+    Playlist: {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"name":{"type":"string"},"version":{"type":"integer","format":"int64"},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"track_id":{"type":"integer","format":"int64"},"position":{"type":"integer","format":"int64"}},"required":["id","track_id","position"]}}},"required":["id","name","version"]}
+    PlaybackSource: {"type":"object","properties":{"id":{"type":"string"},"track_id":{"type":"integer","format":"int64"},"provider":{"type":"string"},"format":{"type":"string"},"lossless":{"type":"boolean"},"stream_url":{"type":"string"},"download_url":{"type":"string"},"requires_bearer":{"type":"boolean"}}}
+    Event: {"type":"object","properties":{"track_id":{"type":"integer","format":"int64"},"type":{"type":"string","enum":["start","progress","complete","skip","replay","seek","favourite","unfavourite","dislike","playlist_addition","recommendation_acceptance","recommendation_dismissal","manual_selection","automatic_playback"]},"position_ms":{"type":"integer","format":"int64"},"origin":{"type":"string","enum":["manual","automatic","recommendation"]},"source":{"type":"string"},"event_id":{"type":"string"},"occurred_at":{"type":"integer","format":"int64","description":"Unix seconds."}},"required":["track_id","type"]}
+    Provider: {"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"capabilities":{"type":"array","items":{"type":"string"}}},"required":["id","name","capabilities"]}
+    User: {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"username":{"type":"string"},"role":{"type":"string","enum":["user","admin"]}},"required":["id","username","role"]}
+    Library: {"type":"object","properties":{"id":{"type":"integer","format":"int64"},"name":{"type":"string"}},"required":["id","name"]}
+    Scan: {"type":"object","properties":{"pending":{"type":"boolean"},"library_id":{"type":"integer","format":"int64"},"running":{"type":"boolean"},"scanned":{"type":"integer","format":"int64"},"started_at":{"type":"integer","format":"int64"},"finished_at":{"type":"integer","format":"int64"},"error":{"type":"string"}}}
+    Recording: {"type":"object","properties":{"mbid":{"type":"string","format":"uuid"},"title":{"type":"string"},"artists":{"type":"array","items":{"type":"object","properties":{"mbid":{"type":"string","format":"uuid"},"name":{"type":"string"},"join_phrase":{"type":"string"}}}},"duration_ms":{"type":"integer","format":"int64"},"releases":{"type":"array","items":{"type":"object","properties":{"mbid":{"type":"string","format":"uuid"},"title":{"type":"string"},"date":{"type":"string"}}}},"score":{"type":"number"}}}
