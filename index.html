@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Download and run the Musicano self-hosted music server.">
+  <title>Musicano Server</title>
+  <style>
+    :root{color-scheme:dark;background:#101513;color:#f1f4ec;font:16px/1.6 system-ui,sans-serif}
+    *{box-sizing:border-box} body{margin:0} a{color:#b1efbd;text-underline-offset:.2em}
+    header,main,footer{width:min(880px,calc(100% - 3rem));margin:auto}
+    header{display:flex;justify-content:space-between;padding:1.4rem 0;border-bottom:1px solid #30453a}
+    main{padding:3rem 0 2rem} h1,h2{line-height:1.12;margin:0 0 1rem}
+    h1{font-size:clamp(2.8rem,8vw,5rem);letter-spacing:-.055em} h2{font-size:1.5rem}
+    p{margin:0 0 1rem;color:#c3d0c7} .lead{max-width:41ch;font-size:1.2rem}
+    section{border-top:1px solid #30453a;padding:1.6rem 0;margin-top:1.2rem}
+    .links{display:flex;gap:.8rem 1.2rem;flex-wrap:wrap;margin:1rem 0}
+    .download{display:inline-block;background:#b1efbd;color:#102719;font-weight:700;padding:.65rem 1rem;border-radius:.45rem;text-decoration:none}
+    pre{background:#19251e;border:1px solid #30453a;padding:1rem;border-radius:.5rem;overflow:auto}
+    footer{border-top:1px solid #30453a;padding:1.2rem 0 2rem;color:#c3d0c7}
+  </style>
+</head>
+<body>
+  <header><strong>Musicano</strong><a href="https://github.com/andyfoxgaruda/Musicano">GitHub repository</a></header>
+  <main>
+    <h1>Musicano Server</h1>
+    <p class="lead">Host your own music library. Stream original files, manage your collection, and discover music from your listening history.</p>
+    <section>
+      <h2>Run with Docker</h2>
+      <a class="download" href="compose.yaml" download>Download Compose file</a>
+      <p style="margin-top:1rem">Create a <code>music</code> folder beside the Compose file, then put your audio files in it.</p>
+      <pre><code>docker compose up -d
+docker compose logs musicano</code></pre>
+      <p>Open the one-time link from the server logs and choose your admin username and password.</p>
+      <a href="https://github.com/andyfoxgaruda/Musicano/pkgs/container/musicano">Container package</a>
+    </section>
+    <section>
+      <h2>Native server builds</h2>
+      <p>Extract the server into a folder with your <code>music</code> directory, then run the executable. FFmpeg enables audio analysis and media probing.</p>
+      <div class="links">
+        <a href="https://github.com/andyfoxgaruda/Musicano/releases/download/v0.1.0-server.1/musicano-server-linux-amd64.tar.gz">Linux x64</a>
+        <a href="https://github.com/andyfoxgaruda/Musicano/releases/download/v0.1.0-server.1/musicano-server-windows-amd64.zip">Windows x64</a>
+        <a href="https://github.com/andyfoxgaruda/Musicano/releases/download/v0.1.0-server.1/SHA256SUMS">Checksums</a>
+      </div>
+    </section>
+  </main>
+  <footer>Musicano server preview</footer>
+</body>
+</html>
